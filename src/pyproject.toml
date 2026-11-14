@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nix-honeypot"
+version = "0.1.0"
+description = "Inert network decoys with bounded JSON payload capture"
+requires-python = ">=3.11"
+dependencies = ["asyncssh>=2.21"]
+
+[project.scripts]
+honeypot = "honeypot.server:main"
+honeypot-report = "honeypot.report:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
