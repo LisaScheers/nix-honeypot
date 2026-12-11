@@ -30,7 +30,15 @@
             sessionTimeout
             maxPayloadBytes
             ;
-          services = lib.mapAttrs (_: service: { inherit (service) port; }) enabled;
+          services = lib.mapAttrs (
+            name: service:
+            {
+              inherit (service) port;
+            }
+            // lib.optionalAttrs (name == "ssh" && service.rejectFirstAttempts > 0) {
+              inherit (service) rejectFirstAttempts;
+            }
+          ) enabled;
           stateDirectory = "/var/lib/honeypot";
           logDirectory = "/var/log/honeypot";
           inherit (cfg.logging) maxFileBytes backups;
@@ -56,18 +64,28 @@
           default = false;
           description = "Open enabled decoy TCP ports in the NixOS firewall.";
         };
-        services = lib.mapAttrs (name: port: {
-          enable = mkOption {
-            type = types.bool;
-            default = true;
-            description = "Enable the ${name} decoy when the honeypot is enabled.";
-          };
-          port = mkOption {
-            type = types.port;
-            default = port;
-            description = "TCP port for the ${name} decoy.";
-          };
-        }) defaults;
+        services = lib.mapAttrs (
+          name: port:
+          {
+            enable = mkOption {
+              type = types.bool;
+              default = true;
+              description = "Enable the ${name} decoy when the honeypot is enabled.";
+            };
+            port = mkOption {
+              type = types.port;
+              default = port;
+              description = "TCP port for the ${name} decoy.";
+            };
+          }
+          // lib.optionalAttrs (name == "ssh") {
+            rejectFirstAttempts = mkOption {
+              type = types.ints.between 0 10;
+              default = 0;
+              description = "Reject this many initial password attempts per SSH connection before accepting.";
+            };
+          }
+        ) defaults;
         maxConnections = mkOption {
           type = types.ints.between 1 1024;
           default = 128;

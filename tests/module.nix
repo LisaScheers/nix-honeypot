@@ -25,7 +25,10 @@ let
       enable = true;
       openFirewall = true;
       services = {
-        ssh.port = 22;
+        ssh = {
+          port = 22;
+          rejectFirstAttempts = 1;
+        };
         http.enable = false;
         ftp.enable = false;
         redis.enable = false;

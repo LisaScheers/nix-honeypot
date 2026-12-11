@@ -6,10 +6,10 @@ never execute client commands, fetch URLs, expose host files, or forward traffic
 
 | Decoy | Default TCP port | Simulated behavior |
 | --- | ---: | --- |
-| SSH | 2222 | OpenSSH 7.2 / Ubuntu 14.04; accepts passwords and provides a fake root shell |
-| HTTP | 8080 | Apache 2.4.49 / PHP 5.6 / WordPress 4.7 login; fake command-injection responses on CGI and PHPUnit paths |
-| FTP | 2121 | vsFTPd 2.3.4; fake login, command capture, no data transfers |
-| Redis | 6379 | Unauthenticated Redis 2.8; accepts fake writes and configuration changes without modifying anything |
+| SSH | 2222 | OpenSSH 7.2 / Ubuntu 14.04; captures client banners, offered public keys, forwarding/subsystem attempts, and credentials (rejecting obvious canary passwords), with an inert compound/piped fake root shell |
+| HTTP | 8080 | Apache 2.4.49 / PHP 5.6 / WordPress 4.7; route-aware responses (`wp-login`, `wp-json`, `xmlrpc`, `robots.txt`, `.env`, `.git/config`, fake CGI/PHPUnit output, and Apache 404 on unknown paths) with structured `Host`/`User-Agent` logging |
+| FTP | 2121 | vsFTPd 2.3.4; fake login, RFC control replies (`AUTH`, `OPTS`, `CWD`, `PASV` refusal), no data transfers |
+| Redis | 6379 | Unauthenticated Redis 2.8; accepts fake writes, replication/module/Lua/scan commands and `CONFIG GET` queries without modifying anything |
 
 All four are enabled when `services.honeypot.enable = true`. These are deliberately
 small emulations, not complete implementations or real vulnerable servers. SSH
@@ -74,6 +74,7 @@ All options below are under `services.honeypot`:
 | `listenAddress` | `"0.0.0.0"` | Numeric bind address; use `"::"` for IPv6 or an address on a dedicated interface |
 | `services.<ssh\|http\|ftp\|redis>.enable` | `true` | Enable an individual decoy |
 | `services.<name>.port` | See above | Listener port |
+| `services.ssh.rejectFirstAttempts` | `0` | Initial password attempts to reject per SSH connection before accepting |
 | `maxConnections` | `128` | Concurrent connections across all decoys |
 | `sessionTimeout` | `120` | Total connection lifetime in seconds |
 | `maxPayloadBytes` | `262144` | Captured application bytes per connection |
@@ -127,14 +128,12 @@ size, not days, and the local JSONL files are not a tamper-evident archive.
 ```console
 sudo journalctl -u honeypot.service
 sudo honeypot-report
+sudo honeypot-report --format text
 sudo honeypot-report --since 2026-11-13T00:00:00+00:00
 sudo honeypot-report /var/log/honeypot/events.jsonl.1 /var/log/honeypot/events.jsonl
 ```
 
-The report prints JSON with connection counts by protocol, top 20 source IPs,
-event counts, captured byte totals, time range, capacity rejections and malformed
-record counts. Explicit `.gz` inputs are supported. It does not print credentials
-or execute payloads. For concurrent collection, report from a copied snapshot to
+The report prints JSON (or a terminal summary with `--format text`) with connection counts by protocol, daily counts, unique sources, top 20 source IPs, event counts, protocol errors, probe-category counts, HTTP/SSH/Redis/FTP breakdowns, captured byte totals, time range, capacity rejections and malformed record counts. Explicit `.gz` inputs are supported. It does not print credentials or execute payloads. For concurrent collection, report from a copied snapshot to
 avoid races with rotation. For chronological raw analysis, read rotated files
 from the highest suffix down to `.1`, then the active file.
 
